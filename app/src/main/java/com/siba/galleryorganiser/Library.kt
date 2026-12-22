@@ -94,7 +94,7 @@ object Library {
                     kept = db.kept()
                     dbLoaded = true
                 }
-                val fresh = MediaLoader.load(app)
+                val fresh = withPhotoDates(MediaLoader.load(app))
                 val changed = fresh != _media.value
                 _media.value = fresh
                 if (changed) refreshAlbums(app, true)
@@ -135,6 +135,7 @@ object Library {
                 runStep(app, "Finding exact copies", needHash, 2) { hash(app, it) }
                 refreshAlbums(app, false)
                 runStep(app, "Checking blur, similar photos and places", needQuick, 3) { quickCheck(app, it) }
+                _media.value = _media.value?.let { withPhotoDates(it) }
                 refreshAlbums(app, true)
                 if (needDeep.isNotEmpty()) {
                     val vision = Vision(app)
@@ -214,24 +215,34 @@ object Library {
             b.getPixels(px, 0, w, 0, 0, w, h)
             b.recycle()
             val g = Pixels.gray(px)
-            Quick(m.modified, Pixels.look(px, g, w, h), Pixels.sharpness(g, w, h), place(app, m))
+            val (place, clicked) = inside(app, m)
+            Quick(m.modified, Pixels.look(px, g, w, h), Pixels.sharpness(g, w, h), place, clicked)
         } catch (e: Exception) {
-            Quick(m.modified, null, Sharpness(Float.MAX_VALUE, 1f, 0f), null)
+            Quick(m.modified, null, Sharpness(Float.MAX_VALUE, 1f, 0f), null, 0L)
         }
         quick[m.id] = q
         Db.get(app).saveQuick(m.id, q)
     }
 
-    private fun place(app: Context, m: Media): String? {
-        if (m.isWhatsApp || m.isScreenshot) return null
+    /** Place and date written inside the photo by the camera. */
+    private fun inside(app: Context, m: Media): Pair<String?, Long> {
+        if (m.isWhatsApp || m.isScreenshot) return null to 0L
         return try {
             val uri = if (has(app, Manifest.permission.ACCESS_MEDIA_LOCATION)) MediaStore.setRequireOriginal(m.uri) else m.uri
-            val at = app.contentResolver.openInputStream(uri)?.use { ExifInterface(it).latLong } ?: return null
-            townList(app).nearest(at[0], at[1])
+            val exif = app.contentResolver.openInputStream(uri)!!.use { ExifInterface(it) }
+            val town = exif.latLong?.let { townList(app).nearest(it[0], it[1]) }
+            town to Rules.exifTime(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL))
         } catch (e: Exception) {
-            null
+            Log.w(TAG, "No details from ${m.name}: $e")
+            null to 0L
         }
     }
+
+    /** Copied or restored photos often lose their date in the phone's list, but still have it inside the file. */
+    private fun withPhotoDates(list: List<Media>): List<Media> = list.map { m ->
+        val clicked = if (m.dated || m.isVideo) 0L else quick[m.id]?.takeIf { it.modified == m.modified }?.clicked ?: 0L
+        if (clicked > 0) m.copy(taken = clicked) else m
+    }.sortedByDescending { it.taken }
 
     @Synchronized
     private fun townList(app: Context): PlaceIndex = towns ?: GZIPInputStream(app.assets.open("places.tsv.gz.bin"))
@@ -384,7 +395,8 @@ object Library {
     /** Keep the biggest original; among photos of about the same size, the sharpest one. */
     private fun bestFirst(g: List<Media>): List<Media> {
         val top = g.maxOf { it.pixels }
-        val best = g.filter { it.pixels >= top * 0.8 }.maxWith(
+        val clear = g.filter { m -> quick[m.id]?.let { !Rules.isBlurry(it.sharp) } == true }
+        val best = g.filter { it.pixels >= top * 0.8 && (clear.isEmpty() || it in clear) }.ifEmpty { clear }.maxWith(
             compareBy<Media> { !it.isWhatsApp }.thenBy { quick[it.id]?.sharp?.weakest ?: 0f }.thenBy { it.size }
         )
         return listOf(best) + g.filter { it.id != best.id }

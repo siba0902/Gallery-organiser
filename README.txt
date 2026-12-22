@@ -10,7 +10,7 @@ WHAT IT DOES (views only: your photos are never moved from their folders)
 - Everything is done on the phone. The app has no internet permission.
 
 HOW TO GET THE APP (built by GitHub - nothing to install on the laptop)
-1. Open on the phone: github.com/siba0902/gallery-organiser/tree/apk
+1. Open on the phone: github.com/siba0902/Gallery-organiser/tree/apk
 2. Gallery-Organiser.apk -> Download, then tap the file to install
 Needs Android 11 or newer.
 

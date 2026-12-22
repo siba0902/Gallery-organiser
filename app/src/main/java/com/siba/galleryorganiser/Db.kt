@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-class Quick(val modified: Long, val look: Look?, val sharp: Sharpness, val place: String?)
+class Quick(val modified: Long, val look: Look?, val sharp: Sharpness, val place: String?, val clicked: Long)
 class Deep(val modified: Long, val textPieces: Int, val textArea: Float)
 
 /** x, y, w, h are fractions of the photo (0..1). person 0 = "not this person" / ignored. */
@@ -23,7 +23,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, "gallery.db", nul
     override fun onConfigure(db: SQLiteDatabase) { db.enableWriteAheadLogging() }
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE quick(id INTEGER PRIMARY KEY, modified INTEGER, h1 INTEGER, h2 INTEGER, color BLOB, weakest REAL, ratio REAL, contrast REAL, place TEXT)")
+        db.execSQL("CREATE TABLE quick(id INTEGER PRIMARY KEY, modified INTEGER, h1 INTEGER, h2 INTEGER, color BLOB, weakest REAL, ratio REAL, contrast REAL, place TEXT, clicked INTEGER)")
         db.execSQL("CREATE TABLE deep(id INTEGER PRIMARY KEY, modified INTEGER, pieces INTEGER, area REAL)")
         db.execSQL("CREATE TABLE digest(id INTEGER PRIMARY KEY, modified INTEGER, md5 TEXT)")
         db.execSQL("CREATE TABLE face(id INTEGER PRIMARY KEY AUTOINCREMENT, media INTEGER, x REAL, y REAL, w REAL, h REAL, vector BLOB, person INTEGER)")
@@ -36,10 +36,10 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, "gallery.db", nul
 
     fun quick(): HashMap<Long, Quick> {
         val m = HashMap<Long, Quick>()
-        readableDatabase.rawQuery("SELECT id,modified,h1,h2,color,weakest,ratio,contrast,place FROM quick", null).use { c ->
+        readableDatabase.rawQuery("SELECT id,modified,h1,h2,color,weakest,ratio,contrast,place,clicked FROM quick", null).use { c ->
             while (c.moveToNext()) {
                 val look = if (c.isNull(4)) null else Look(c.getLong(2), c.getLong(3), c.getBlob(4))
-                m[c.getLong(0)] = Quick(c.getLong(1), look, Sharpness(c.getFloat(5), c.getFloat(6), c.getFloat(7)), c.getString(8))
+                m[c.getLong(0)] = Quick(c.getLong(1), look, Sharpness(c.getFloat(5), c.getFloat(6), c.getFloat(7)), c.getString(8), c.getLong(9))
             }
         }
         return m
@@ -49,7 +49,7 @@ class Db private constructor(c: Context) : SQLiteOpenHelper(c, "gallery.db", nul
         put("id", id); put("modified", q.modified)
         q.look?.let { put("h1", it.h1); put("h2", it.h2); put("color", it.color) }
         put("weakest", q.sharp.weakest); put("ratio", q.sharp.ratio); put("contrast", q.sharp.contrast)
-        put("place", q.place)
+        put("place", q.place); put("clicked", q.clicked)
     })
 
     fun deep(): HashMap<Long, Deep> {

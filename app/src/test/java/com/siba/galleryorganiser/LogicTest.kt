@@ -52,6 +52,8 @@ class LogicTest {
     @Test fun dates() {
         assertEquals(Triple(2024, 1, 2), Rules.dateFromName("IMG-20240102-WA0001.jpg"))
         assertEquals(Triple(2026, 12, 22), Rules.dateFromName("Screenshot_2026-12-22-07-53.png"))
+        assertEquals(java.util.GregorianCalendar(2026, 10, 1, 8, 10, 0).timeInMillis, Rules.exifTime("2026:11:01 08:10:00"))
+        assertEquals(0L, Rules.exifTime("0000:00:00 00:00:00"))
         assertNull(Rules.dateFromName("photo_1234567890123.jpg"))
     }
 
@@ -65,12 +67,11 @@ class LogicTest {
 
     @Test fun places() {
         val p = GZIPInputStream(File("src/main/assets/places.tsv.gz.bin").inputStream()).bufferedReader().useLines { PlaceIndex(it) }
-        assertEquals("Bhubaneswar, Odisha", fix(p.nearest(20.2961, 85.8245)))
+        assertEquals("Bhubaneswar, Odisha", p.nearest(20.2961, 85.8245))
         assertTrue(p.nearest(19.8135, 85.8312)!!.startsWith("Puri"))
         assertTrue(p.nearest(48.8584, 2.2945)!!.endsWith("France"))
         assertNull(p.nearest(0.0, 0.0))
     }
-    private fun fix(s: String?) = s?.replace("Orissa", "Odisha")
 
     @Test fun people() {
         fun v(vararg f: Float) = FaceMath.normalise(f)

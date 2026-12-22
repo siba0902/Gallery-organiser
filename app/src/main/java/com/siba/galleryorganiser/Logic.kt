@@ -117,12 +117,29 @@ object Rules {
     fun hasText(textPieces: Int, textArea: Float) =
         (textPieces >= 2 && textArea >= 0.02f) || (textPieces >= 3 && textArea >= 0.012f)
 
+    /** "2026:11:01 08:10:00" -> time, or 0 when missing or nonsense (some cameras write 0000:00:00). */
+    fun exifTime(s: String?): Long {
+        val n = Regex("(\\d{4}):(\\d\\d):(\\d\\d) (\\d\\d):(\\d\\d):(\\d\\d)").find(s ?: return 0L)?.groupValues?.drop(1)?.map { it.toInt() } ?: return 0L
+        if (n[0] < 1990 || n[1] !in 1..12 || n[2] !in 1..31) return 0L
+        return java.util.GregorianCalendar(n[0], n[1] - 1, n[2], n[3], n[4], n[5]).timeInMillis
+    }
+
     private val nameDate = Regex("(?<!\\d)(20[0-3]\\d)[-_]?(0[1-9]|1[0-2])[-_]?(0[1-9]|[12]\\d|3[01])(?!\\d)")
 
     /** IMG-20240102-WA0001.jpg -> 2024, 1, 2. WhatsApp removes the real date, but keeps it in the name. */
     fun dateFromName(name: String): Triple<Int, Int, Int>? = nameDate.find(name)?.destructured?.let { (y, m, d) ->
         Triple(y.toInt(), m.toInt(), d.toInt())
     }
+}
+
+object Spelling {
+    // The town list still has some old names
+    private val now = mapOf(
+        "Bhubaneshwar" to "Bhubaneswar", "Bangalore" to "Bengaluru", "Mysore" to "Mysuru", "Mangalore" to "Mangaluru",
+        "Gurgaon" to "Gurugram", "Allahabad" to "Prayagraj", "Cochin" to "Kochi", "Belgaum" to "Belagavi",
+        "Konarka" to "Konark", "Bhadrakh" to "Bhadrak", "Khurda" to "Khordha", "Jaypur" to "Jeypore", "Paradip Garh" to "Paradip"
+    )
+    fun town(name: String, country: String) = if (country == "IN") now[name] ?: name else name
 }
 
 object Grouping {
@@ -267,7 +284,7 @@ class PlaceIndex(lines: Sequence<String>) {
         for (l in lines) {
             val f = l.split('\t')
             if (f.size < 5) continue
-            val t = Town(f[0].toFloat(), f[1].toFloat(), f[2], f[3], f[4])
+            val t = Town(f[0].toFloat(), f[1].toFloat(), Spelling.town(f[2], f[4]), f[3], f[4])
             cells.getOrPut(key(floor(t.lat).toInt(), floor(t.lon).toInt())) { ArrayList(4) }.add(t)
         }
     }

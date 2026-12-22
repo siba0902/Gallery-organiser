@@ -10,7 +10,9 @@ import java.util.Calendar
 
 data class Media(
     val id: Long, val name: String, val path: String, val bucket: String, val size: Long,
-    val width: Int, val height: Int, val taken: Long, val modified: Long, val isVideo: Boolean, val duration: Long
+    val width: Int, val height: Int, val taken: Long, val modified: Long, val isVideo: Boolean, val duration: Long,
+    /** false when the phone did not know the date the photo was clicked */
+    val dated: Boolean
 ) {
     val uri: Uri
         get() = ContentUris.withAppendedId(
@@ -49,7 +51,8 @@ object MediaLoader {
                         id = c.getLong(0), name = name, path = c.getString(2) ?: "", bucket = c.getString(3) ?: "Other",
                         size = size, width = c.getInt(5), height = c.getInt(6),
                         taken = bestDate(name, if (c.isNull(7)) 0L else c.getLong(7), modified * 1000),
-                        modified = modified, isVideo = c.getInt(9) == 3, duration = c.getLong(10)
+                        modified = modified, isVideo = c.getInt(9) == 3, duration = c.getLong(10),
+                        dated = !c.isNull(7) && c.getLong(7) > 0
                     )
                 )
             }

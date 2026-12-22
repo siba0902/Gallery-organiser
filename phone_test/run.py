@@ -21,7 +21,7 @@ try:
     print(sh("install", "-r", "app/build/outputs/apk/debug/app-debug.apk"))
     for d in ("DCIM", "Pictures"): sh("push", f"/tmp/gallery/{d}", "/sdcard/")
     sh("shell", "content", "call", "--uri", "content://media/", "--method", "scan_volume", "--arg", "external_primary"); time.sleep(8)
-    for p in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_VISUAL_USER_SELECTED", "ACCESS_MEDIA_LOCATION", "POST_NOTIFICATIONS"): sh("shell", "pm", "grant", PK, "android.permission." + p)
+    for p in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "READ_MEDIA_VISUAL_USER_SELECTED", "ACCESS_MEDIA_LOCATION", "POST_NOTIFICATIONS"): print(p, subprocess.run(["adb", "shell", "pm", "grant", PK, "android.permission." + p], capture_output=True, text=True))
     sh("logcat", "-c"); sh("shell", "am", "start", "-W", "-n", PK + "/.MainActivity"); time.sleep(6); shot("01_start"); t0 = time.time()
     while time.time() - t0 < 400:
         t = texts()
@@ -31,7 +31,7 @@ try:
     tap("Clean up"); shot("03_clean"); print("CLEAN", texts())
     for n, t in (("04_copies", "Exact copies"), ("05_similar", "Similar photos"), ("06_blurry", "Blurry photos"), ("07_greet", "Good morning & posters")):
         tap(t); time.sleep(2); shot(n); print(n, texts()); back()
-    tap("Albums"); time.sleep(3); shot("08_albums"); print("ALBUMS", texts())
+    tap("Albums"); time.sleep(3); shot("08_albums"); print("ALBUMS", texts()); tap("Photos"); time.sleep(2); shot("02b_dates"); print("DATES", texts()[:8]); tap("Albums")
     tap("See all"); time.sleep(3); shot("09_people"); print("PEOPLE", texts())
     tap("Add name"); shot("10_person"); tap("Name"); sh("shell", "input", "text", "Asha"); time.sleep(1); shot("11_name"); tap("Save"); time.sleep(2); shot("12_named"); assert "Asha" in texts()
     back(); back()
@@ -47,4 +47,6 @@ finally:
     shot("99_last")
     log = sh("logcat", "-d"); open("out/log.txt", "w").write(log)
     print("\n".join(l for l in log.splitlines() if "GalleryOrganiser" in l or "AndroidRuntime" in l or "FATAL" in l)[-6000:])
+    for l in log.splitlines():
+        if "GalleryOrganiser:" in l: print("APPLOG", l)
     sh("shell", "cp", f"/data/data/{PK}/databases/gallery.db*", "/sdcard/"); sh("pull", f"/data/data/{PK}/databases", "out/db")
