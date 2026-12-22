@@ -1,0 +1,4 @@
+<resources>
+    <color name="ic_bg">#3730A3</color>
+    <style name="Theme.GalleryOrganiser" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
