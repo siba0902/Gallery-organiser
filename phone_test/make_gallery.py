@@ -20,6 +20,12 @@ def exif(day, hour, gps=None):
 for i, p in enumerate(photos):
     dst = f"{cam}/P_{os.path.basename(p)}"
     Image.open(p).convert("RGB").save(dst, quality=93, exif=exif(i % 25 + 1, i % 12 + 8, (20.2961, 85.8245) if i < 6 else (19.8135, 85.8312) if i < 10 else None))
+# The same as a phone camera writes it (complete tables), for photos 7-10
+for i, p in enumerate(photos[6:10], 6):
+    im = Image.open(p).convert("RGB"); e = im.getexif(); e.clear()
+    e[0x010F] = "Test"; e.get_ifd(0x8769)[0x9003] = f"2026:11:{i + 1:02d} 14:10:00"
+    e.get_ifd(0x8825).update({0: b"\x02\x03\x00\x00", 1: "N", 2: (19.0, 48.0, 48.6), 3: "E", 4: (85.0, 49.0, 52.3)})
+    im.save(f"{cam}/P_{os.path.basename(p)}", quality=93, exif=e)
 for p in photos[:3]: shutil.copy(f"{cam}/P_{os.path.basename(p)}", f"{cam}/COPY_{os.path.basename(p)}")
 for k, p in enumerate(photos[3:6]):
     i = cv2.imread(p); h, w = i.shape[:2]

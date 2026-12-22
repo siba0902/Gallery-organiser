@@ -231,7 +231,11 @@ object Library {
             val uri = if (has(app, Manifest.permission.ACCESS_MEDIA_LOCATION)) MediaStore.setRequireOriginal(m.uri) else m.uri
             val exif = app.contentResolver.openInputStream(uri)!!.use { ExifInterface(it) }
             val town = exif.latLong?.let { townList(app).nearest(it[0], it[1]) }
-            if (BuildConfig.PHONE_TEST) Log.i(TAG, "INSIDE ${m.name} original=${uri != m.uri} gps=${exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE)} ${exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE_REF)} ${exif.latLong?.toList()} town=$town")
+            if (BuildConfig.PHONE_TEST) {
+                fun head(u: android.net.Uri) = app.contentResolver.openInputStream(u)!!.use { st -> ByteArray(320).also { st.read(it) } }.joinToString("") { "%02x".format(it) }
+                val sys = app.contentResolver.openInputStream(uri)!!.use { android.media.ExifInterface(it).getAttribute("GPSLatitude") }
+                Log.i(TAG, "INSIDE ${m.name} gps=${exif.getAttribute(ExifInterface.TAG_GPS_LATITUDE)} system=$sys ${exif.latLong?.toList()} town=$town same=${head(uri) == head(m.uri)} ${if (m.name in listOf("P_img1.jpg", "P_img8.jpg")) head(uri) else ""}")
+            }
             town to Rules.exifTime(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL))
         } catch (e: Exception) {
             Log.w(TAG, "No details from ${m.name}: $e")
