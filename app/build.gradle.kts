@@ -14,6 +14,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("boolean", "PHONE_TEST", "${project.hasProperty("emulatorTest")}")
         ndk {
             // Real phones only; the emulator test on GitHub adds x86_64 with -PemulatorTest
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
