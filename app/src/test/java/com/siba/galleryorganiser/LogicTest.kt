@@ -6,30 +6,36 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.awt.RenderingHints
-import java.awt.image.BufferedImage
-import java.awt.image.ConvolveOp
-import java.awt.image.Kernel
 import java.io.File
 import java.util.zip.GZIPInputStream
-import javax.imageio.ImageIO
 import kotlin.math.max
 
 class LogicTest {
     private val names = listOf("coffee", "astronaut", "chelsea", "rocket")
-    private fun img(n: String): BufferedImage = scale(ImageIO.read(javaClass.getResource("/$n.png")), 1.0)
-    private fun scale(i: BufferedImage, s: Double): BufferedImage {
-        val o = BufferedImage((i.width * s).toInt(), (i.height * s).toInt(), BufferedImage.TYPE_INT_RGB)
-        o.createGraphics().apply {
-            setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-            drawImage(i, 0, 0, o.width, o.height, null)
-        }
-        return o
+    private class Img(val w: Int, val h: Int, val px: IntArray)
+
+    private fun img(n: String): Img {
+        val b = GZIPInputStream(javaClass.getResourceAsStream("/$n.bin")).readBytes()
+        fun u(i: Int) = b[i].toInt() and 255
+        val w = u(0) * 256 + u(1)
+        val h = u(2) * 256 + u(3)
+        return Img(w, h, IntArray(w * h) { (u(4 + it * 3) shl 16) or (u(5 + it * 3) shl 8) or u(6 + it * 3) })
     }
-    private fun px(i: BufferedImage) = i.getRGB(0, 0, i.width, i.height, null, 0, i.width)
-    private fun look(i: BufferedImage) = px(i).let { Pixels.look(it, Pixels.gray(it), i.width, i.height) }
-    private fun sharp(i: BufferedImage) = Pixels.sharpness(Pixels.gray(px(i)), i.width, i.height)
-    private fun blur(i: BufferedImage, w: Int, h: Int) = ConvolveOp(Kernel(w, h, FloatArray(w * h) { 1f / (w * h) }), ConvolveOp.EDGE_NO_OP, null).filter(i, null)
+
+    /** Average over a box of the source picture for every new pixel. */
+    private fun remake(i: Img, w: Int, h: Int, box: (Int, Int) -> IntArray) = Img(w, h, IntArray(w * h) { k ->
+        val (x0, y0, x1, y1) = box(k % w, k / w)
+        var r = 0; var g = 0; var b = 0; var n = 0
+        for (y in max(0, y0)..minOf(i.h - 1, y1)) for (x in max(0, x0)..minOf(i.w - 1, x1)) {
+            val p = i.px[y * i.w + x]
+            r += p shr 16 and 255; g += p shr 8 and 255; b += p and 255; n++
+        }
+        (r / n shl 16) or (g / n shl 8) or (b / n)
+    })
+    private fun half(i: Img) = remake(i, i.w / 2, i.h / 2) { x, y -> intArrayOf(x * 2, y * 2, x * 2 + 1, y * 2 + 1) }
+    private fun blur(i: Img, w: Int, h: Int) = remake(i, i.w, i.h) { x, y -> intArrayOf(x - w / 2, y - h / 2, x + w / 2, y + h / 2) }
+    private fun look(i: Img) = Pixels.look(i.px, Pixels.gray(i.px), i.w, i.h)
+    private fun sharp(i: Img) = Pixels.sharpness(Pixels.gray(i.px), i.w, i.h)
 
     @Test fun sharpPhotosAreNotBlurry() = names.forEach { assertFalse(it, Rules.isBlurry(sharp(img(it)))) }
     @Test fun outOfFocusIsBlurry() = names.forEach { assertTrue(it, Rules.isBlurry(sharp(blur(blur(img(it), 7, 7), 7, 7)))) }
@@ -39,7 +45,7 @@ class LogicTest {
         val looks = names.map { look(img(it)) }
         val items = ArrayList<Grouping.Item>()
         looks.forEachIndexed { i, l -> items.add(Grouping.Item(i.toLong(), i * 1000L, l)) } // all clicked in the same minute
-        names.forEachIndexed { i, n -> items.add(Grouping.Item(100L + i, 9_000_000_000L + i * 1000, look(scale(img(n), 0.6)))) }
+        names.forEachIndexed { i, n -> items.add(Grouping.Item(100L + i, 9_000_000_000L + i * 1000, look(half(img(n))))) }
         assertEquals((0L..3L).map { setOf(it, 100 + it) }.toSet(), Grouping.similar(items).map { it.toSet() }.toSet())
     }
 
