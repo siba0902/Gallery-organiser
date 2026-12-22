@@ -33,7 +33,7 @@ try:
     for n, t in (("04_copies", "Exact copies"), ("05_similar", "Similar photos"), ("06_blurry", "Blurry photos"), ("07_greet", "Good morning & posters")):
         tap(t); time.sleep(2); shot(n); print(n, texts()); back()
     tap("Albums"); time.sleep(3); shot("08_albums"); print("ALBUMS", texts()); tap("Photos"); time.sleep(2); shot("02b_dates"); print("DATES", texts()[:8]); tap("Albums")
-    tap("See all"); time.sleep(3); shot("09_people"); print("PEOPLE", texts())
+    assert "Bhubaneswar, Odisha" in texts() and "Puri, Odisha" in texts(); tap("See all"); time.sleep(3); shot("09_people"); print("PEOPLE", texts())
     tap("Add name"); shot("10_person"); tap("Name"); sh("shell", "input", "text", "Asha"); time.sleep(1); shot("11_name"); tap("Save"); time.sleep(2); shot("12_named"); assert "Asha" in texts()
     back(); back()
     tap("Clean up"); tap("Exact copies"); time.sleep(2)

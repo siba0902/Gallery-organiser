@@ -14,7 +14,6 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
-        buildConfigField("boolean", "PHONE_TEST", "${project.hasProperty("emulatorTest")}")
         ndk {
             // Real phones only; the emulator test on GitHub adds x86_64 with -PemulatorTest
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -67,7 +66,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-    implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("org.opencv:opencv:4.13.0")
     testImplementation("junit:junit:4.13.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
